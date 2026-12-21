@@ -1,100 +1,208 @@
 <!DOCTYPE html>
-<html><head><meta charset="UTF-8"><title>E-Mail-Triage</title>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>E-Mail-Triage MVP</title>
 <style>
-body{font-family:system-ui,sans-serif;max-width:600px;margin:40px auto;padding:0 20px;line-height:1.6}
-h1{color:#4f46e5}
-.card{border:1px solid #e5e7eb;border-radius:12px;padding:20px;margin:20px 0;background:#f9fafb}
-button{background:#4f46e5;color:white;border:none;padding:10px 16px;border-radius:8px;cursor:pointer}
-input,textarea{width:100%;padding:8px;border:1px solid #d1d5db;border-radius:6px;margin-top:8px}
-#result{margin-top:12px;padding:10px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;font-family:monospace;font-size:12px;white-space:pre-wrap}
-ul{list-style:none;padding:0}
-li{border-bottom:1px solid #e5e7eb;padding:12px 0;background:#fff;border-radius:8px;margin-bottom:8px}
-li:last-child{border-bottom:none}
-.score{float:right;font-weight:bold;padding:4px 8px;border-radius:4px;color:white;font-size:12px}
-.cat{font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:#6b7280;margin-top:4px}
-.draft-box{border:1px solid #e5e7eb;border-radius:8px;padding:12px;margin-top:12px;background:#fff}
-.draft-box label{font-size:12px;font-weight:600;color:#374151;display:block;margin-bottom:6px}
-.draft-saved{color:#16a34a;font-size:12px;margin-top:6px;display:none}
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: #f3f4f6; color: #111827; line-height: 1.5; }
+  header { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 16px 24px; position: sticky; top: 0; z-index: 10; }
+  h1 { font-size: 18px; color: #4f46e5; margin: 0; }
+  .container { max-width: 900px; margin: 24px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 20px; }
+  .list-view, .detail-view { background: #fff; border-radius: 12px; border: 1px solid #e5e7eb; padding: 20px; }
+  .detail-view { display: none; }
+  .stats { display: flex; gap: 16px; margin-bottom: 16px; }
+  .stat { flex: 1; background: #f9fafb; padding: 12px; border-radius: 8px; border: 1px solid #e5e7eb; }
+  .stat-value { font-size: 20px; font-weight: 700; }
+  .stat-label { font-size: 12px; color: #6b7280; text-transform: uppercase; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 12px; text-align: left; border-bottom: 1px solid #f3f4f6; }
+  th { background: #f9fafb; font-size: 12px; font-weight: 600; color: #6b7280; text-transform: uppercase; }
+  tr:hover { background: #f9fafb; cursor: pointer; }
+  tr.selected { background: #e0e7ff; }
+  .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
+  .score-badge { float: right; font-weight: 700; padding: 4px 8px; border-radius: 6px; color: #fff; font-size: 12px; }
+  .detail-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid #e5e7eb; }
+  .detail-actions { display: flex; gap: 8px; }
+  .btn { padding: 8px 14px; border-radius: 6px; border: 1px solid #e5e7eb; background: #fff; cursor: pointer; font-size: 14px; }
+  .btn-primary { background: #4f46e5; color: #fff; border-color: #4f46e5; }
+  .btn-primary:hover { background: #4338ca; }
+  .btn-success { background: #16a34a; color: #fff; border-color: #16a34a; }
+  .btn-success:hover { background: #15803d; }
+  .detail-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; font-size: 14px; color: #374151; }
+  .detail-body { white-space: pre-wrap; background: #f9fafb; padding: 16px; border-radius: 8px; border: 1px solid #e5e7eb; margin-bottom: 16px; }
+  .draft-section { border-top: 1px solid #e5e7eb; padding-top: 16px; margin-top: 16px; }
+  .draft-section label { display: block; font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 8px; }
+  textarea.draft-input { width: 100%; height: 150px; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; font-family: inherit; font-size: 14px; resize: vertical; }
+  .saved-msg { color: #16a34a; font-size: 13px; margin-top: 8px; display: none; }
+  .empty { text-align: center; padding: 40px; color: #6b7280; }
 </style>
 </head>
 <body>
-<h1>📬 E-Mail-Triage MVP</h1>
-
-<div class="card">
-<h3>Neue E-Mail eingeben</h3>
-<input id="inpFrom" placeholder="Absender (z. B. max@beispiel.de)">
-<input id="inpSubject" placeholder="Betreff (z. B. Notfall: Heizung defekt)">
-<textarea id="inpBody" rows="3" placeholder="Nachrichtentext"></textarea>
-<button id="btnSend">Speichern & analysieren</button>
-<div id="result"></div>
-</div>
-
-<div class="card">
-<h3>Gespeicherte E-Mails (nach Priorität sortiert)</h3>
-<ul id="list"></ul>
+<header>
+  <h1>📬 E-Mail-Triage MVP</h1>
+</header>
+<div class="container">
+  <div class="list-view" id="listView">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h2 style="font-size:16px; font-weight:600;">Posteingang</h2>
+      <div class="stats">
+        <div class="stat"><div class="stat-value" id="statTotal">0</div><div class="stat-label">Insgesamt</div></div>
+        <div class="stat"><div class="stat-value" id="statNew">0</div><div class="stat-label">Neu</div></div>
+        <div class="stat"><div class="stat-value" id="statDrafts">0</div><div class="stat-label">Entwürfe</div></div>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr><th style="width:40%">Betreff</th><th>Von</th><th style="width:16%">Kategorie</th><th style="width:14%">Score</th><th style="width:18%">Empfangen</th></tr>
+      </thead>
+      <tbody id="emailTableBody"></tbody>
+    </table>
+    <p id="emptyState" class="empty" style="display:none;">Noch keine E-Mails gespeichert.</p>
+  </div>
+  <div class="detail-view" id="detailView">
+    <div class="detail-header">
+      <button id="btnBack" class="btn">← Zurück zur Liste</button>
+      <div>
+        <span id="detailCat" class="badge badge-new"></span>
+        <span id="detailScore" class="score-badge"></span>
+      </div>
+    </div>
+    <div class="detail-meta">
+      <div><strong>Betreff:</strong> <span id="detailSubject"></span></div>
+      <div><strong>Von:</strong> <span id="detailFrom"></span></div>
+      <div><strong>Empfangen:</strong> <span id="detailDate"></span></div>
+      <div><strong>Status:</strong> <span id="detailStatus">neu</span></div>
+    </div>
+    <div style="margin-bottom:16px;"><strong>Nachricht:</strong></div>
+    <div class="detail-body" id="detailBody"></div>
+    <div class="draft-section">
+      <label for="draftInput">Antwort-Entwurf:</label>
+      <textarea id="draftInput" class="draft-input" placeholder="Entwurf schreiben..."></textarea>
+      <div id="draftSaved" class="saved-msg">✅ Entwurf gespeichert</div>
+      <div style="margin-top:12px; display:flex; gap:8px;">
+        <button id="btnSaveDraft" class="btn btn-success">Entwurf speichern</button>
+        <button id="btnDeleteDraft" class="btn" style="color:#dc2626; border-color:#dc2626;">Verwerfen</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>
-function scoreColor(s){
-  if(s>=70) return '#dc2626';
-  if(s>=50) return '#d97706';
-  return '#16a34a';
-}
-async function load(){
-  const r=await fetch('/api/emails');
-  const emails=await r.json();
-  const list=document.getElementById('list');
-  list.innerHTML='';
-  for(const e of emails){
-    const draftRes=await fetch('/api/drafts/'+e.id);
-    const draft=await draftRes.json();
-    list.innerHTML+=`
-      <li>
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-          <div>
-            <div style="font-weight:600;">${e.subject}</div>
-            <div class="cat">${e.category}</div>
-            <div style="font-size:12px;color:#6b7280;">${e.from} • ${new Date(e.received_at).toLocaleString('de-DE')}</div>
-            <div style="margin-top:6px;font-size:13px;max-height:60px;overflow:hidden;">${e.body}</div>
-          </div>
-          <span class="score" style="background:${scoreColor(e.score)}">Score ${e.score}</span>
-        </div>
-        <div class="draft-box" id="draft-${e.id}">
-          <label>Antwort-Entwurf:</label>
-          <textarea id="draftText-${e.id}" rows="3" placeholder="Entwurf schreiben...">${draft?draft.body:''}</textarea>
-          <button onclick="saveDraft('${e.id}')" style="margin-top:8px;background:#16a34a;">Entwurf speichern</button>
-          <div id="draftSaved-${e.id}" class="draft-saved">✅ Gespeichert</div>
-        </div>
-      </li>
-    `;
+let currentEmailId = null;
+let emails = [];
+let drafts = {};
+
+async function loadEmails() {
+  try {
+    const res = await fetch('/api/emails');
+    emails = await res.json();
+    renderList();
+    updateStats();
+  } catch (e) {
+    alert('Fehler beim Laden');
   }
 }
-async function send(){
-  const res=await fetch('/api/emails',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({
-      from:document.getElementById('inpFrom').value,
-      subject:document.getElementById('inpSubject').value,
-      body:document.getElementById('inpBody').value
-    })
-  });
-  const d=await res.json();
-  document.getElementById('result').textContent=JSON.stringify(d,null,2);
-  load();
+
+function renderList() {
+  const tbody = document.getElementById('emailTableBody');
+  const empty = document.getElementById('emptyState');
+  if (emails.length === 0) {
+    empty.style.display = 'block';
+    tbody.innerHTML = '';
+    return;
+  }
+  empty.style.display = 'none';
+  tbody.innerHTML = emails.map((e) => {
+    const hasDraft = !!drafts[e.id];
+    const scoreColor = e.score >= 70 ? '#dc2626' : e.score >= 50 ? '#d97706' : '#16a34a';
+    return `
+      <tr onclick="openDetail('${e.id}')" style="${currentEmailId === e.id ? 'background:#e0e7ff;' : ''}">
+        <td>
+          <div style="font-weight:600;">${escapeHtml(e.subject)}</div>
+          <div style="font-size:12px;color:#6b7280;">${hasDraft ? '✓ Entwurf' : ''}</div>
+        </td>
+        <td>${escapeHtml(e.from)}</td>
+        <td><span class="badge" style="background:#e0e7ff;color:#1e3a8a;">${e.category}</span></td>
+        <td><span class="score-badge" style="background:${scoreColor}">${e.score}</span></td>
+        <td style="font-size:12px;color:#6b7280;">${new Date(e.received_at).toLocaleString('de-DE')}</td>
+      </tr>
+    `;
+  }).join('');
 }
-async function saveDraft(emailId){
-  const body=document.getElementById('draftText-'+emailId).value;
-  await fetch('/api/drafts',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({emailId, body})
-  });
-  const saved=document.getElementById('draftSaved-'+emailId);
-  saved.style.display='block';
-  setTimeout(()=>saved.style.display='none',2000);
+
+function updateStats() {
+  document.getElementById('statTotal').textContent = emails.length;
+  document.getElementById('statNew').textContent = emails.filter(e => e.status === 'neu').length;
+  document.getElementById('statDrafts').textContent = Object.keys(drafts).length;
 }
-document.getElementById('btnSend').onclick=send;
-load();
+
+async function openDetail(id) {
+  currentEmailId = id;
+  const email = emails.find(e => e.id === id);
+  if (!email) return;
+  document.getElementById('detailSubject').textContent = email.subject;
+  document.getElementById('detailFrom').textContent = email.from;
+  document.getElementById('detailDate').textContent = new Date(email.received_at).toLocaleString('de-DE');
+  document.getElementById('detailStatus').textContent = email.status;
+  document.getElementById('detailCat').textContent = email.category;
+  document.getElementById('detailScore').textContent = `Score ${email.score}`;
+  const scoreColor = email.score >= 70 ? '#dc2626' : email.score >= 50 ? '#d97706' : '#16a34a';
+  document.getElementById('detailScore').style.background = scoreColor;
+  document.getElementById('detailBody').textContent = email.body;
+  try {
+    const res = await fetch(`/api/drafts/${id}`);
+    const draft = await res.json();
+    document.getElementById('draftInput').value = draft ? draft.body : '';
+  } catch (e) {
+    document.getElementById('draftInput').value = '';
+  }
+  document.getElementById('listView').style.display = 'none';
+  document.getElementById('detailView').style.display = 'block';
+  renderList();
+}
+
+function closeDetail() {
+  currentEmailId = null;
+  document.getElementById('detailView').style.display = 'none';
+  document.getElementById('listView').style.display = 'block';
+  renderList();
+}
+
+async function saveDraft() {
+  if (!currentEmailId) return;
+  const body = document.getElementById('draftInput').value;
+  const savedMsg = document.getElementById('draftSaved');
+  try {
+    const res = await fetch('/api/drafts', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ emailId: currentEmailId, body })
+    });
+    if (res.ok) {
+      savedMsg.style.display = 'block';
+      setTimeout(() => savedMsg.style.display = 'none', 2000);
+      drafts[currentEmailId] = body;
+      renderList();
+    } else {
+      alert('Fehler beim Speichern');
+    }
+  } catch (e) {
+    alert('Fehler beim Speichern');
+  }
+}
+
+function escapeHtml(text) {
+  if (!text) return '';
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+document.getElementById('btnBack').addEventListener('click', closeDetail);
+document.getElementById('btnSaveDraft').addEventListener('click', saveDraft);
+loadEmails();
 </script>
-</body></html>
+</body>
+</html>
